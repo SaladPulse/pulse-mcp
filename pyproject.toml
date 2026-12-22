@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulse-mcp"
+version = "0.1.0"
+description = "MCP server for AI agents: crypto market attention indices from SAL'AD PULSE (altpulse.pro)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["mcp>=1.2", "httpx>=0.27"]
+keywords = ["mcp", "model-context-protocol", "crypto", "market-data", "ai-agents", "sentiment-analysis"]
+
+[project.urls]
+Homepage = "https://altpulse.pro"
+Repository = "https://github.com/SaladPulse/pulse-mcp"
+
+[project.scripts]
+pulse-mcp = "pulse_mcp.server:main"
+
+[tool.setuptools]
+packages = ["pulse_mcp"]

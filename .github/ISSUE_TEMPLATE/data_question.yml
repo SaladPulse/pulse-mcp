@@ -1,0 +1,11 @@
+name: Data question
+description: A question about an index, a value or a method
+labels: [data-question]
+body:
+  - type: input
+    id: where
+    attributes: {label: Index / asset / page}
+  - type: textarea
+    id: q
+    attributes: {label: Your question}
+    validations: {required: true}

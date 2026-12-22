@@ -1,0 +1,13 @@
+name: check
+on: [push, pull_request]
+jobs:
+  public-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stop-words and secrets
+        env:
+          PULSE_STOPWORDS: ${{ secrets.PULSE_STOPWORDS }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/SaladPulse/.github/main/check_public.py -o /tmp/check_public.py
+          python3 /tmp/check_public.py .
