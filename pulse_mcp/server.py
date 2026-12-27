@@ -37,12 +37,15 @@ def _key() -> str:
     return k
 
 
-def _get(path: str, params: dict | None = None, auth: bool = True):
+def _get(path: str, params: dict | None = None, auth: bool = True, method: str = "GET"):
     headers = {"User-Agent": UA, "X-Pulse-Client": "mcp-stdio"}
     if auth:
         headers["Authorization"] = "Bearer " + _key()
     clean = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
-    r = httpx.get(BASE + path, params=clean, headers=headers, timeout=45)
+    if method == "POST":
+        r = httpx.post(BASE + path, json=clean, headers=headers, timeout=45)
+    else:
+        r = httpx.get(BASE + path, params=clean, headers=headers, timeout=45)
     if r.status_code >= 400:
         try:
             msg = r.json().get("error", {}).get("message", "")
@@ -128,7 +131,7 @@ def pulse_call(endpoint_id: str, params: dict | None = None) -> dict:
         if name not in params:
             raise ValueError("missing path parameter: " + name)
         path = path.replace("{%s}" % name, quote(str(params.pop(name)), safe=""))
-    return _fit(_get(path, params))
+    return _fit(_get(path, params, method=entry.get("method", "GET")))
 
 
 def main() -> None:
