@@ -4,19 +4,16 @@ Every tool call is one HTTPS request with your key. Nothing is stored or logged 
 Env: PULSE_API_KEY (required), PULSE_BASE (optional, default https://altpulse.pro/pro/v1).
 """
 import json
-import os
+import logging
 import re
 import sys
 from urllib.parse import quote
 
-import logging
-
-import httpx
 from mcp.server.fastmcp import FastMCP
 
+from .client import PulseClient
+
 logging.getLogger("httpx").setLevel(logging.WARNING)
-BASE = os.environ.get("PULSE_BASE", "https://altpulse.pro/pro/v1").rstrip("/")
-UA = "pulse-mcp-client/0.1.0"
 
 mcp = FastMCP(
     "pulse",
@@ -30,29 +27,18 @@ mcp = FastMCP(
 )
 
 
-def _key() -> str:
-    k = os.environ.get("PULSE_API_KEY", "").strip()
-    if not k:
-        raise ValueError("PULSE_API_KEY is not set. Get a key: https://altpulse.pro/#/connect")
-    return k
+_client: PulseClient | None = None
+
+
+def client() -> PulseClient:
+    global _client
+    if _client is None:
+        _client = PulseClient()
+    return _client
 
 
 def _get(path: str, params: dict | None = None, auth: bool = True, method: str = "GET"):
-    headers = {"User-Agent": UA, "X-Pulse-Client": "mcp-stdio"}
-    if auth:
-        headers["Authorization"] = "Bearer " + _key()
-    clean = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
-    if method == "POST":
-        r = httpx.post(BASE + path, json=clean, headers=headers, timeout=45)
-    else:
-        r = httpx.get(BASE + path, params=clean, headers=headers, timeout=45)
-    if r.status_code >= 400:
-        try:
-            msg = r.json().get("error", {}).get("message", "")
-        except Exception:
-            msg = ""
-        raise ValueError("%s (HTTP %d)" % (msg or "API error", r.status_code))
-    return r.json()
+    return client().request(path, params, auth=auth, method=method)
 
 
 def _cut(x, n):

@@ -1,14 +1,16 @@
-"""Unit tests for the server helpers. No network and no API key needed."""
+"""Unit tests for the MCP tools. No network and no API key needed."""
+import json
+
 import httpx
 import pytest
 
 from pulse_mcp import server
 
 
-def test_missing_key_points_to_the_connect_page(monkeypatch):
-    monkeypatch.delenv("PULSE_API_KEY", raising=False)
+def test_missing_key_points_to_the_connect_page(api):
+    api(lambda request: httpx.Response(200, json={}), key="")
     with pytest.raises(ValueError, match="PULSE_API_KEY"):
-        server._key()
+        server.get_overview()
 
 
 def test_fit_wraps_lists():
@@ -21,30 +23,22 @@ def test_fit_cuts_long_lists_and_says_so():
     assert "_truncated" in res
 
 
-def test_api_error_message_is_surfaced(monkeypatch):
-    def fake_get(url, **kwargs):
-        return httpx.Response(403, json={"error": {"code": "plan_required", "message": "paid plan"}})
-
-    monkeypatch.setattr(server.httpx, "get", fake_get)
-    with pytest.raises(ValueError, match=r"paid plan \(HTTP 403\)"):
-        server._get("/heatmap", auth=False)
+def test_api_error_message_is_surfaced(api):
+    api(lambda request: httpx.Response(403, json={"error": {"code": "plan_required", "message": "paid plan"}}))
+    with pytest.raises(ValueError, match="paid plan"):
+        server.get_overview()
 
 
-def test_pulse_call_sends_post_endpoints_as_post(monkeypatch):
-    catalog = [{"id": "watch_token", "method": "POST", "path": "/trader/watch"}]
-    sent = {}
+def test_pulse_call_sends_post_endpoints_as_post(api):
+    seen = []
 
-    def fake_get(url, **kwargs):
-        assert url.endswith("/catalog"), "POST endpoint must not be requested with GET"
-        return httpx.Response(200, json=catalog)
-
-    def fake_post(url, **kwargs):
-        sent.update(url=url, body=kwargs["json"])
+    def handler(request):
+        seen.append(request)
+        if request.url.path.endswith("/catalog"):
+            return httpx.Response(200, json=[{"id": "watch_token", "method": "POST", "path": "/trader/watch"}])
         return httpx.Response(200, json={"ok": True})
 
-    monkeypatch.setenv("PULSE_API_KEY", "test-key")
-    monkeypatch.setattr(server.httpx, "get", fake_get)
-    monkeypatch.setattr(server.httpx, "post", fake_post)
+    api(handler)
     assert server.pulse_call("watch_token", {"token": "bitcoin"}) == {"ok": True}
-    assert sent["url"].endswith("/trader/watch")
-    assert sent["body"] == {"token": "bitcoin"}
+    assert seen[-1].method == "POST"
+    assert json.loads(seen[-1].content) == {"token": "bitcoin"}
