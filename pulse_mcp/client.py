@@ -7,6 +7,27 @@ DEFAULT_BASE = "https://altpulse.pro/pro/v1"
 UA = "pulse-mcp-client/0.1.0"
 
 
+class PulseError(ValueError):
+    """An error answer of the API. `code` is the machine-readable code, e.g. 'plan_required'."""
+
+    def __init__(self, message: str, status: int, code: str = ""):
+        super().__init__("%s (HTTP %d%s)" % (message, status, ", " + code if code else ""))
+        self.status = status
+        self.code = code
+
+    @classmethod
+    def from_response(cls, response: httpx.Response) -> "PulseError":
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        error = body.get("error") if isinstance(body, dict) else None
+        if isinstance(error, dict):
+            return cls(error.get("message") or "API error", response.status_code, error.get("code") or "")
+        detail = body.get("detail") if isinstance(body, dict) else None
+        return cls(detail if isinstance(detail, str) else "API error", response.status_code)
+
+
 class PulseClient:
     """One HTTPS request per call. `transport` exists for tests."""
 
@@ -28,9 +49,5 @@ class PulseClient:
         else:
             r = self._http.get(self.base + path, params=clean, headers=headers)
         if r.status_code >= 400:
-            try:
-                msg = r.json().get("error", {}).get("message", "")
-            except Exception:
-                msg = ""
-            raise ValueError("%s (HTTP %d)" % (msg or "API error", r.status_code))
+            raise PulseError.from_response(r)
         return r.json()
