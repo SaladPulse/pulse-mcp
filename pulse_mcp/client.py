@@ -7,11 +7,22 @@ DEFAULT_BASE = "https://altpulse.pro/pro/v1"
 UA = "pulse-mcp-client/0.1.0"
 
 
+HINTS = {
+    "no_key": "Set PULSE_API_KEY. Keys: https://altpulse.pro/#/connect",
+    "bad_key": "Check PULSE_API_KEY: the key is invalid or revoked.",
+    "plan_required": "Use a free endpoint (pulse_catalog shows tier) or upgrade the plan.",
+    "not_found": "Check the id: get_rating lists asset ids.",
+}
+
+
 class PulseError(ValueError):
     """An error answer of the API. `code` is the machine-readable code, e.g. 'plan_required'."""
 
     def __init__(self, message: str, status: int, code: str = ""):
-        super().__init__("%s (HTTP %d%s)" % (message, status, ", " + code if code else ""))
+        text = "%s (HTTP %d%s)" % (message, status, ", " + code if code else "")
+        if code in HINTS:
+            text += ". " + HINTS[code]
+        super().__init__(text)
         self.status = status
         self.code = code
 

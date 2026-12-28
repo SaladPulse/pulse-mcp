@@ -23,3 +23,13 @@ def test_request_raises_pulse_error(api):
     with pytest.raises(PulseError) as caught:
         client().request("/overview")
     assert caught.value.code == "bad_key"
+
+
+@pytest.mark.parametrize("code", ["no_key", "bad_key", "plan_required", "not_found"])
+def test_known_codes_come_with_a_next_step(code):
+    error = PulseError("message", 400, code)
+    assert len(str(error)) > len("message (HTTP 400, %s)" % code)
+
+
+def test_unknown_code_has_no_hint():
+    assert str(PulseError("message", 400, "other")) == "message (HTTP 400, other)"
