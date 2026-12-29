@@ -1,10 +1,12 @@
 """HTTP access to the SAL'AD PULSE keyed API."""
 import os
+import time
 
 import httpx
 
 DEFAULT_BASE = "https://altpulse.pro/pro/v1"
 UA = "pulse-mcp-client/0.1.0"
+RETRY_STATUSES = {502, 503, 504}
 
 
 HINTS = {
@@ -43,7 +45,9 @@ class PulseClient:
     """One HTTPS request per call. `transport` exists for tests."""
 
     def __init__(self, key: str | None = None, base: str | None = None, timeout: float = 45,
-                 transport: httpx.BaseTransport | None = None):
+                 transport: httpx.BaseTransport | None = None, max_retries: int = 2, sleep=time.sleep):
+        self.max_retries = max_retries
+        self._sleep = sleep
         self.key = (key if key is not None else os.environ.get("PULSE_API_KEY", "")).strip()
         self.base = (base or os.environ.get("PULSE_BASE") or DEFAULT_BASE).rstrip("/")
         self._http = httpx.Client(timeout=timeout, transport=transport)
@@ -58,7 +62,22 @@ class PulseClient:
         if method == "POST":
             r = self._http.post(self.base + path, json=clean, headers=headers)
         else:
-            r = self._http.get(self.base + path, params=clean, headers=headers)
+            r = self._get_with_retries(self.base + path, clean, headers)
         if r.status_code >= 400:
             raise PulseError.from_response(r)
         return r.json()
+
+    def _get_with_retries(self, url: str, params: dict, headers: dict) -> httpx.Response:
+        """GET is safe to repeat: retry network failures and gateway errors with a growing pause."""
+        attempt = 0
+        while True:
+            try:
+                response = self._http.get(url, params=params, headers=headers)
+            except httpx.TransportError:
+                if attempt >= self.max_retries:
+                    raise
+            else:
+                if response.status_code not in RETRY_STATUSES or attempt >= self.max_retries:
+                    return response
+            self._sleep(2 ** attempt)
+            attempt += 1
