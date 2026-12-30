@@ -6,7 +6,8 @@ import httpx
 
 DEFAULT_BASE = "https://altpulse.pro/pro/v1"
 UA = "pulse-mcp-client/0.1.0"
-RETRY_STATUSES = {502, 503, 504}
+RETRY_STATUSES = {429, 502, 503, 504}
+MAX_WAIT = 30
 
 
 HINTS = {
@@ -71,6 +72,7 @@ class PulseClient:
         """GET is safe to repeat: retry network failures and gateway errors with a growing pause."""
         attempt = 0
         while True:
+            pause = 2 ** attempt
             try:
                 response = self._http.get(url, params=params, headers=headers)
             except httpx.TransportError:
@@ -79,5 +81,16 @@ class PulseClient:
             else:
                 if response.status_code not in RETRY_STATUSES or attempt >= self.max_retries:
                     return response
-            self._sleep(2 ** attempt)
+                asked = retry_after(response)
+                if asked is not None:
+                    if asked > MAX_WAIT:
+                        return response  # a long limit: report it instead of hanging the agent
+                    pause = asked
+            self._sleep(pause)
             attempt += 1
+
+
+def retry_after(response: httpx.Response) -> int | None:
+    """Seconds from the Retry-After header, or None when it is missing or not a number."""
+    value = response.headers.get("retry-after", "")
+    return int(value) if value.isdigit() else None
