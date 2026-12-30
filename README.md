@@ -67,6 +67,8 @@ More prompts: [`examples/prompts.md`](examples/prompts.md). Smoke test: `python 
 |---|---|---|
 | `PULSE_API_KEY` | none (required) | your key |
 | `PULSE_BASE` | `https://altpulse.pro/pro/v1` | API base URL |
+| `PULSE_TIMEOUT` | `45` | seconds to wait for one request (1-300) |
+| `PULSE_MAX_RETRIES` | `2` | repeats of a GET after a network error, 429 or 502-504 (0-5) |
 
 ## Contributing
 

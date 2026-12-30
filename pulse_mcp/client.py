@@ -42,11 +42,30 @@ class PulseError(ValueError):
         return cls(detail if isinstance(detail, str) else "API error", response.status_code)
 
 
-class PulseClient:
-    """One HTTPS request per call. `transport` exists for tests."""
+def env_number(name: str, default: float, minimum: float, maximum: float) -> float:
+    """Read a numeric setting from the environment and reject nonsense early."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError("%s must be a number, got %r" % (name, raw)) from None
+    if not minimum <= value <= maximum:
+        raise ValueError("%s must be between %g and %g" % (name, minimum, maximum))
+    return value
 
-    def __init__(self, key: str | None = None, base: str | None = None, timeout: float = 45,
-                 transport: httpx.BaseTransport | None = None, max_retries: int = 2, sleep=time.sleep):
+
+class PulseClient:
+    """One logical request per call, repeated only when that is safe. `transport` exists for tests."""
+
+    def __init__(self, key: str | None = None, base: str | None = None, timeout: float | None = None,
+                 transport: httpx.BaseTransport | None = None, max_retries: int | None = None, sleep=time.sleep):
+        if timeout is None:
+            timeout = env_number("PULSE_TIMEOUT", 45, 1, 300)
+        if max_retries is None:
+            max_retries = int(env_number("PULSE_MAX_RETRIES", 2, 0, 5))
+        self.timeout = timeout
         self.max_retries = max_retries
         self._sleep = sleep
         self.key = (key if key is not None else os.environ.get("PULSE_API_KEY", "")).strip()
