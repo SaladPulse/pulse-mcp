@@ -67,6 +67,7 @@ class PulseClient:
             max_retries = int(env_number("PULSE_MAX_RETRIES", 2, 0, 5))
         self.timeout = timeout
         self.max_retries = max_retries
+        self.limits: dict = {}
         self._sleep = sleep
         self.key = (key if key is not None else os.environ.get("PULSE_API_KEY", "")).strip()
         self.base = (base or os.environ.get("PULSE_BASE") or DEFAULT_BASE).rstrip("/")
@@ -83,6 +84,7 @@ class PulseClient:
             r = self._http.post(self.base + path, json=clean, headers=headers)
         else:
             r = self._get_with_retries(self.base + path, clean, headers)
+        self.limits.update(read_limits(r))
         if r.status_code >= 400:
             raise PulseError.from_response(r)
         return r.json()
@@ -107,6 +109,25 @@ class PulseClient:
                     pause = asked
             self._sleep(pause)
             attempt += 1
+
+
+LIMIT_HEADERS = {
+    "x-plan": "plan",
+    "x-ratelimit-limit-minute": "per_minute",
+    "x-ratelimit-remaining-minute": "per_minute_remaining",
+    "x-quota-month": "month",
+    "x-quota-remaining": "month_remaining",
+}
+
+
+def read_limits(response: httpx.Response) -> dict:
+    """Plan and quota numbers that the keyed API sends with every answer."""
+    out = {}
+    for header, name in LIMIT_HEADERS.items():
+        value = response.headers.get(header)
+        if value is not None:
+            out[name] = int(value) if value.isdigit() else value
+    return out
 
 
 def retry_after(response: httpx.Response) -> int | None:
