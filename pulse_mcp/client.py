@@ -68,6 +68,10 @@ class PulseClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.limits: dict = {}
+        self._catalog: list | None = None
+        self._catalog_at = 0.0
+        self.catalog_ttl = 600.0
+        self._clock = time.monotonic
         self._sleep = sleep
         self.key = (key if key is not None else os.environ.get("PULSE_API_KEY", "")).strip()
         self.base = (base or os.environ.get("PULSE_BASE") or DEFAULT_BASE).rstrip("/")
@@ -88,6 +92,13 @@ class PulseClient:
         if r.status_code >= 400:
             raise PulseError.from_response(r)
         return r.json()
+
+    def catalog(self) -> list:
+        """The public endpoint catalog. Kept for `catalog_ttl` seconds: it changes rarely."""
+        if self._catalog is None or self._clock() - self._catalog_at > self.catalog_ttl:
+            self._catalog = self.request("/catalog", auth=False)
+            self._catalog_at = self._clock()
+        return self._catalog
 
     def _get_with_retries(self, url: str, params: dict, headers: dict) -> httpx.Response:
         """GET is safe to repeat: retry network failures and gateway errors with a growing pause."""

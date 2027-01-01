@@ -91,7 +91,7 @@ def get_usage() -> dict:
 @mcp.tool()
 def pulse_catalog(group: str | None = None) -> dict:
     """List all endpoints of the keyed API (about 95): id, group, tier, cost, parameters, description. Public, needs no key."""
-    cat = _get("/catalog", auth=False)
+    cat = client().catalog()
     out = []
     for e in cat:
         if group and e.get("group") != group:
@@ -109,7 +109,7 @@ def pulse_call(endpoint_id: str, params: dict | None = None) -> dict:
     """Run any endpoint from pulse_catalog by its id, e.g. endpoint_id='get_l1_networks', params={'hours': 24}.
     Path parameters (such as asset_id) go into params too. Paid endpoints need a plan that includes them."""
     params = dict(params or {})
-    entry = next((e for e in _get("/catalog", auth=False) if e["id"] == endpoint_id), None)
+    entry = next((e for e in client().catalog() if e["id"] == endpoint_id), None)
     if not entry:
         raise ValueError("unknown endpoint_id; call pulse_catalog first")
     path = entry["path"]
