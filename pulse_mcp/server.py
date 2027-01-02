@@ -89,12 +89,17 @@ def get_usage() -> dict:
 
 
 @mcp.tool()
-def pulse_catalog(group: str | None = None) -> dict:
-    """List all endpoints of the keyed API (about 95): id, group, tier, cost, parameters, description. Public, needs no key."""
+def pulse_catalog(group: str | None = None, tier: str | None = None, search: str | None = None) -> dict:
+    """List endpoints of the keyed API (100+): id, group, tier, cost, parameters, description. Public, needs no key.
+    Narrow the list with group, tier ('free' or 'paid') or a word from the id or description."""
     cat = client().catalog()
     out = []
     for e in cat:
         if group and e.get("group") != group:
+            continue
+        if tier and e.get("tier") != tier:
+            continue
+        if search and search.lower() not in (e["id"] + " " + e.get("en", "")).lower():
             continue
         out.append({
             "id": e["id"], "group": e.get("group"), "tier": e.get("tier"), "cost": e.get("cost"),
