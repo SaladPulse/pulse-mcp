@@ -1,4 +1,6 @@
 # pulse-mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-saladpulse-pulse-mcp-b46d7d9b/badge.svg)](https://www.tensorblock.co/mcp/servers/github-saladpulse-pulse-mcp-b46d7d9b)
+
 
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Release](https://img.shields.io/github/v/release/SaladPulse/pulse-mcp?include_prereleases)](https://github.com/SaladPulse/pulse-mcp/releases) [![Check](https://github.com/SaladPulse/pulse-mcp/actions/workflows/check.yml/badge.svg)](https://github.com/SaladPulse/pulse-mcp/actions/workflows/check.yml) [![Stars](https://img.shields.io/github/stars/SaladPulse/pulse-mcp?style=flat)](https://github.com/SaladPulse/pulse-mcp/stargazers) [![Last commit](https://img.shields.io/github/last-commit/SaladPulse/pulse-mcp)](https://github.com/SaladPulse/pulse-mcp/commits) ![Python](https://img.shields.io/badge/python-3.10%2B-blue) ![MCP](https://img.shields.io/badge/MCP-server-ff3b2a)
 
